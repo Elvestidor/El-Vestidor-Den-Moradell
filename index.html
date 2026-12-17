@@ -75,13 +75,9 @@ body{margin:0}
 <script src="config.js"></script>
 </head>
 <body>
-<form id="lform"><div id="login" hidden><h1>El <span>vestidor</span></h1>
-<input id="lmail" type="email" placeholder="Correu" autocomplete="username" required aria-label="Correu">
-<input id="lpass" type="password" placeholder="Contrasenya" autocomplete="current-password" required aria-label="Contrasenya">
-<button class="pri">Entra</button><div class="err" id="lerr"></div></div></form>
-<div class="wrap" hidden>
+<div class="wrap">
 <header><h1>El <span>vestidor</span></h1><div class="stats" id="stats"></div><div class="grow"></div>
-<button class="pri" id="add" hidden>+ Pujar samarretes</button><button id="out" hidden>Surt</button>
+<button class="pri" id="add" hidden>+ Pujar samarretes</button>
 <input type="file" id="files" accept="image/*" multiple hidden></header>
 <div class="note" id="note" hidden></div>
 <nav><button data-v="col" class="act">Samarretes</button><button data-v="map">Mapa</button></nav>
@@ -253,21 +249,12 @@ db={collection:()=>({add:async d=>{ok(await sb.from("samarretes").insert({data:d
 assets={upload:async b=>{const id=crypto.randomUUID()+".jpg";ok(await sb.storage.from(BUCKET).upload(id,b,{contentType:"image/jpeg"}));return{id}},
  delete:async id=>ok(await sb.storage.from(BUCKET).remove([id]))};
 function usage(){}
-function show(inside){$("login").hidden=inside;document.querySelector(".wrap").hidden=!inside}
-async function enter(){
- const {data,error}=await sb.rpc("es_membre");
- if(error||!data){await sb.auth.signOut();show(false);$("lerr").textContent=error?"Error de Supabase: "+error.message:"Aquest correu no té permís. Afegeix-lo a la taula membres.";return}
- show(true);$("add").hidden=false;$("out").hidden=false;note("Carregant samarretes…");reload()}
-(async()=>{
+(()=>{
  const C=window.CONFIG||{};
- if(!C.url||C.url.includes("EL-TEU")){show(false);$("lerr").textContent="Falta posar la URL i la clau de Supabase a config.js";return}
+ if(!C.url||C.url.includes("EL-TEU"))return note("Falta posar la URL i la clau de Supabase a config.js");
  sb=supabase.createClient(C.url,C.key);
- $("lform").onsubmit=async e=>{e.preventDefault();$("lerr").textContent="";
-  const {error}=await sb.auth.signInWithPassword({email:$("lmail").value,password:$("lpass").value});
-  if(error)$("lerr").textContent="Correu o contrasenya incorrectes.";else enter()};
- $("out").onclick=async()=>{await sb.auth.signOut();location.reload()};
- document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("add").hidden&&!dlg.open)reload()});
- const {data}=await sb.auth.getSession();if(data.session)enter();else show(false);
+ $("add").hidden=false;note("Carregant samarretes…");reload();
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!dlg.open)reload()});
 })();
 </script>
 </body>
