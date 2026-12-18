@@ -113,6 +113,14 @@ dialog[open]{animation:dlg .3s ease}
 .sl{display:flex;gap:7px;align-items:center;min-width:0;overflow-wrap:anywhere}
 .sr b{font-variant-numeric:tabular-nums}
 .sb{grid-column:1/-1;height:8px;background:var(--land);border-radius:99px;overflow:hidden}.sb i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.ph{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--land)}
+.ph img{position:absolute;inset:0;height:100%;aspect-ratio:auto}
+.ph .i2{opacity:0;transition:opacity .35s}
+@media(hover:hover){.card:hover .i2{opacity:1}}
+.side2{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.hint{font-size:12px;color:var(--mut)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
@@ -156,18 +164,18 @@ let db=null,assets=null,items=[],demo=false,shown=120;
 const B=16,parts=Array.from({length:B},()=>[]);
 function note(t){$("note").textContent=t;$("note").hidden=!t}
 function filtered(){const q=norm($("fq").value),c=$("fclub").value,a=$("fany").value,n=$("fnum").value,k=$("fcol").value,e=$("fesp").value;
-return items.filter(s=>(!c||s.club==c)&&(!a||String(s.any)==a)&&(!n||s.dorsal==n)&&(!k||(s.colors||[]).includes(k))&&(!e||(e=="d"?s.destacada:s.familia))&&(!q||norm([s.club,s.any,s.dorsal,s.muni,s.qui,s.fita,s.notes,(s.colors||[]).join(" ")].join(" ")).includes(q)))}
-function opts(sel,label,vals){const cur=sel.value;sel.replaceChildren(el("option",{value:"",textContent:label}),...vals.map(v=>el("option",{value:String(v),textContent:String(v)})));sel.value=vals.map(String).includes(cur)?cur:""}
+return items.filter(s=>(!c||s.club==c)&&(!a||(a=="_"?!s.any:String(s.any)==a))&&(!n||s.dorsal==n)&&(!k||(s.colors||[]).includes(k))&&(!e||(e=="d"?s.destacada:s.familia))&&(!q||norm([s.club,s.any,s.dorsal,s.muni,s.qui,s.fita,s.notes,(s.colors||[]).join(" ")].join(" ")).includes(q)))}
+function opts(sel,label,vals,x){const cur=sel.value;sel.replaceChildren(el("option",{value:"",textContent:label}),...vals.map(v=>el("option",{value:String(v),textContent:String(v)})),...(x?[el("option",{value:x[0],textContent:x[1]})]:[]));sel.value=[...vals.map(String),x&&x[0]].includes(cur)?cur:""}
 const uniq=f=>[...new Set(items.map(f).filter(x=>x!==""&&x!=null).map(String))].sort((a,b)=>a.localeCompare(b,"ca",{numeric:true}));
 function refresh(){
- opts($("fclub"),"Tots els clubs",uniq(s=>s.club));opts($("fany"),"Tots els anys",uniq(s=>s.any).reverse());opts($("fnum"),"Tots els dorsals",uniq(s=>s.dorsal));opts($("fcol"),"Tots els colors",COLORS.map(c=>c[0]));
+ opts($("fclub"),"Tots els clubs",uniq(s=>s.club));opts($("fany"),"Tots els anys",uniq(s=>s.any).reverse(),items.some(s=>!s.any)&&["_","Sense any"]);opts($("fnum"),"Tots els dorsals",uniq(s=>s.dorsal));opts($("fcol"),"Tots els colors",COLORS.map(c=>c[0]));
  $("dl-club").replaceChildren(...uniq(s=>s.club).map(v=>el("option",{value:v})));
  const d=items.filter(s=>s.destacada).length;
  $("stats").textContent=items.length?`${items.length} samarretes · ${uniq(s=>s.club).length} clubs · ${d} destacades`:"";
  render()}
 function card(s){const b=el("button",{className:"card"+(s.destacada?" star":"")},
- s.url?el("img",{src:s.url,loading:"lazy",alt:s.club}):el("img",{alt:""}),
- el("div",{className:"badges"},s.destacada&&el("span",{className:"badge g",textContent:"★ Destacada"}),s.familia&&el("span",{className:"badge",textContent:"Família"})),
+ el("div",{className:"ph"},s.url?el("img",{src:s.url,loading:"lazy",alt:s.club}):el("img",{alt:""}),s.url2&&el("img",{className:"i2",src:s.url2,loading:"lazy",alt:""})),
+ el("div",{className:"badges"},s.destacada&&el("span",{className:"badge g",textContent:"★ Destacada"}),s.familia&&el("span",{className:"badge",textContent:"Família"}),s.url2&&el("span",{className:"badge",title:"Cara i esquena",textContent:"⇄ 2 fotos"})),
  el("div",{className:"b"},el("div",{className:"num",textContent:s.dorsal||"–"}),el("div",{},el("div",{className:"c",textContent:s.club}),el("div",{className:"y",textContent:s.any||"Any desconegut"}),
  el("div",{className:"dots"},...(s.colors||[]).map(c=>{const x=el("i",{className:"dot",title:c});x.style.background=(COLORS.find(y=>y[0]==c)||[])[1];return x})))));
  b.onclick=()=>detail(s);return b}
@@ -236,11 +244,27 @@ async function shrink(file){let bmp;try{bmp=await createImageBitmap(file)}catch(
  const k=Math.min(1,900/Math.max(bmp.width,bmp.height)),c=el("canvas",{width:Math.round(bmp.width*k),height:Math.round(bmp.height*k)}),x=c.getContext("2d");
  x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close();
  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("No s'ha pogut comprimir la foto.")),"image/jpeg",.75))}
-function form(s,file){const isNew=!!file,src=isNew?URL.createObjectURL(file):s.url,sel=new Set(s.colors||[]);
+function form(s,file){const isNew=!!file,sel=new Set(s.colors||[]);
+ let front=file||null,back=null,rmBack=false,view="f";const U={f:isNew?URL.createObjectURL(file):s.url,b:s.url2||""};
+ const prev=el("img",{className:"photo",alt:""}),ttl=el("h2",{className:"grp"});
+ const tF=el("button",{type:"button",textContent:"Cara"}),tB=el("button",{type:"button",textContent:"Esquena"});
+ const tabs=el("div",{className:"tabs"},tF,tB);
+ const fB=el("input",{type:"file",accept:"image/*",id:"fback"}),fF=el("input",{type:"file",accept:"image/*",id:"ffront"});fB.hidden=fF.hidden=true;
+ const bAdd=el("button",{type:"button"}),bRm=el("button",{type:"button",textContent:"Treu l'esquena"}),bChg=!isNew&&el("button",{type:"button",textContent:"Canvia la cara"}),bNext=el("button",{type:"button",textContent:"Usa la foto següent com a esquena"});
+ const save=el("button",{className:"pri"}),skip=isNew&&queue.length>1&&el("button",{textContent:"Salta aquesta foto"});
+ const title=()=>ttl.textContent=isNew?`Fitxa tècnica${queue.length>1?` · ${qi+1} de ${queue.length}`:""}`:"Edita la fitxa";
+ const ui=()=>{if(view=="b"&&!U.b)view="f";prev.src=(view=="b"?U.b:U.f)||"";tF.className=view=="f"?"on":"";tB.className=view=="b"?"on":"";tabs.hidden=!U.b;
+  bAdd.textContent=U.b?"Canvia l'esquena":"Afegeix foto d'esquena";bRm.hidden=!U.b;bNext.hidden=!(isNew&&qi<queue.length-1&&!U.b);
+  save.textContent=isNew&&qi<queue.length-1?"Desa i següent":"Desa";title()};
+ tF.onclick=()=>{view="f";ui()};tB.onclick=()=>{view="b";ui()};prev.onclick=()=>{if(U.b){view=view=="f"?"b":"f";ui()}};
+ bAdd.onclick=()=>fB.click();bRm.onclick=()=>{back=null;rmBack=true;U.b="";ui()};if(bChg)bChg.onclick=()=>fF.click();
+ fB.onchange=()=>{const f=fB.files[0];if(!f)return;back=f;rmBack=false;U.b=URL.createObjectURL(f);view="b";ui()};
+ fF.onchange=()=>{const f=fF.files[0];if(!f)return;front=f;U.f=URL.createObjectURL(f);view="f";ui()};
+ bNext.onclick=()=>{back=queue.splice(qi+1,1)[0];rmBack=false;U.b=URL.createObjectURL(back);view="b";ui()};
  const club=el("input",{value:s.club||"",placeholder:"Ex: CB Alella"});club.setAttribute("list","dl-club");
  const muni=el("input",{value:s.muni||(s.club?guess(s.club):""),placeholder:"Escriu i tria el municipi"});muni.setAttribute("list","dl-muni");
  club.onchange=()=>{const g=guess(club.value);if(g)muni.value=g};
- const any=el("input",{type:"number",value:s.any||"",min:1900,max:2100,placeholder:"Ex: 2008"});
+ const any=el("input",{type:"number",value:s.any||"",min:1900,max:2100,placeholder:"Ex: 2008 (opcional)"});
  const dor=el("input",{value:s.dorsal||"",maxLength:3,inputMode:"numeric",placeholder:"Ex: 7 (buit si no en té)"});
  const cols=el("div",{className:"cols"},...COLORS.map(([n,h])=>{const d=el("i",{className:"dot"});d.style.background=h;
   const b=el("button",{type:"button",className:"col"+(sel.has(n)?" on":"")},d,n);b.onclick=()=>{sel.has(n)?sel.delete(n):sel.add(n);b.classList.toggle("on")};return b}));
@@ -249,8 +273,6 @@ function form(s,file){const isNew=!!file,src=isNew?URL.createObjectURL(file):s.u
  qui.hidden=!fam.checked;fita.hidden=!des.checked;fam.onchange=()=>qui.hidden=!fam.checked;des.onchange=()=>fita.hidden=!des.checked;
  const notes=el("textarea",{value:s.notes||"",rows:2}),err=el("div",{className:"err"});
  const L=(t,x)=>el("label",{className:"t"},t,x);
- const save=el("button",{className:"pri",textContent:isNew&&qi<queue.length-1?"Desa i següent":"Desa"});
- const skip=isNew&&queue.length>1&&el("button",{textContent:"Salta aquesta foto"});
  const same=isNew&&last.club&&el("button",{type:"button",textContent:"Copia club i any de l'anterior"});
  if(same)same.onclick=()=>{club.value=last.club;muni.value=last.muni;any.value=last.any||""};
  const x=el("button",{textContent:"Tanca"});x.onclick=()=>dlg.close();
@@ -258,32 +280,37 @@ function form(s,file){const isNew=!!file,src=isNew?URL.createObjectURL(file):s.u
  if(skip)skip.onclick=next;
  save.onclick=async()=>{err.textContent="";const m=findMuni(muni.value);
   if(!club.value.trim())return void(err.textContent="Falta el club.");
-  if(!any.value)return void(err.textContent="Falta l'any.");
   if(!sel.size)return void(err.textContent="Tria almenys un color.");
   if(!m)return void(err.textContent="Tria el municipi de la llista (o «"+FORA+"»).");
-  const data={club:club.value.trim(),muni:m,any:+any.value,dorsal:dor.value.trim(),colors:[...sel],familia:fam.checked,qui:fam.checked?qui.value.trim():"",destacada:des.checked,fita:des.checked?fita.value.trim():"",notes:notes.value.trim(),t:s.t||Date.now()};
-  busy=true;save.disabled=x.disabled=true;if(skip)skip.disabled=true;let up=null;
-  try{if(isNew){err.textContent="Pujant la foto…";up=await assets.upload(await shrink(file));data.img=up.id;
-    await db.collection("samarretes-"+Math.floor(Math.random()*B)).add(data);usage()}
-   else await db.doc(s._p).update(data);
+  const data={club:club.value.trim(),muni:m,any:any.value?+any.value:"",dorsal:dor.value.trim(),colors:[...sel],familia:fam.checked,qui:fam.checked?qui.value.trim():"",destacada:des.checked,fita:des.checked?fita.value.trim():"",notes:notes.value.trim(),t:s.t||Date.now()};
+  busy=true;save.disabled=x.disabled=true;if(skip)skip.disabled=true;const ids=[];
+  try{err.textContent="Pujant les fotos…";
+   if(front){const u=await assets.upload(await shrink(front));ids.push(u.id);data.img=u.id}else data.img=s.img||"";
+   if(back){const u=await assets.upload(await shrink(back));ids.push(u.id);data.img2=u.id}else data.img2=rmBack?"":(s.img2||"");
+   if(isNew)await db.collection("samarretes-"+Math.floor(Math.random()*B)).add(data);else await db.doc(s._p).update(data);
+   if(!isNew)for(const o of [front&&s.img,(back||rmBack)&&s.img2])if(o)assets.delete(o).catch(()=>{});
    last=data;busy=false;if(isNew)next();else dlg.close()}
-  catch(e){if(up)assets.delete(up.id).catch(()=>{});busy=false;save.disabled=x.disabled=false;if(skip)skip.disabled=false;
+  catch(e){for(const i of ids)assets.delete(i).catch(()=>{});busy=false;save.disabled=x.disabled=false;if(skip)skip.disabled=false;
    err.textContent=e.code=="quota_or_state"||e.code=="quota_exceeded"?"L'espai de l'app està ple o no accepta més dades ara mateix.":"No s'ha pogut desar: "+(e.message||e.code)}};
- dlg.replaceChildren(el("h2",{className:"grp",textContent:isNew?`Fitxa tècnica${queue.length>1?` · ${qi+1} de ${queue.length}`:""}`:"Edita la fitxa"}),
-  el("div",{className:"form"},el("img",{className:"photo",src,alt:""}),el("div",{className:"f"},same,L("Club *",club),L("Municipi del club *",muni),L("Any *",any),L("Dorsal",dor),el("label",{className:"t",textContent:"Colors *"}),cols,
+ dlg.replaceChildren(ttl,
+  el("div",{className:"form"},el("div",{className:"side2"},prev,tabs,el("div",{className:"tabs"},bAdd,bRm,bChg,bNext),el("span",{className:"hint",textContent:"Toca la foto per girar-la entre cara i esquena."}),fB,fF),
+  el("div",{className:"f"},same,L("Club *",club),L("Municipi del club *",muni),L("Any",any),L("Dorsal",dor),el("label",{className:"t",textContent:"Colors *"}),cols,
   el("label",{className:"k"},fam,"L'ha portat algú de la família"),qui,el("label",{className:"k"},des,"★ És una samarreta destacada"),fita,L("Notes",notes),err,el("div",{className:"acts"},save,skip,x))));
- if(!dlg.open)dlg.showModal()}
+ ui();if(!dlg.open)dlg.showModal()}
 function detail(s){const dl=el("dl");const r=(k,v)=>v&&dl.append(el("dt",{textContent:k}),el("dd",{textContent:v}));
- r("Club",s.club);r("Municipi",s.muni);r("Any",s.any);r("Dorsal",s.dorsal||"Sense dorsal");r("Colors",(s.colors||[]).join(", "));
+ r("Club",s.club);r("Municipi",s.muni);r("Any",s.any||"Sense any");r("Dorsal",s.dorsal||"Sense dorsal");r("Colors",(s.colors||[]).join(", "));
  r("Família",s.familia&&(s.qui||"Sí"));r("Destacada",s.destacada&&(s.fita||"Sí"));r("Notes",s.notes);
  const x=el("button",{textContent:"Tanca"});x.onclick=()=>dlg.close();
  const acts=el("div",{className:"acts"}),err=el("div",{className:"err"});
  if(assets&&db){const e=el("button",{className:"pri",textContent:"Edita"}),d=el("button",{textContent:"Elimina"});e.onclick=()=>form(s);
   d.onclick=async()=>{if(!d.dataset.ok){d.dataset.ok=1;d.textContent="Segur? Clica per eliminar";return}
-   try{await db.doc(s._p).delete();dlg.close();if(s.img)assets.delete(s.img).then(usage,()=>{})}catch(z){err.textContent="No s'ha pogut eliminar. Torna-ho a provar."}};
+   try{await db.doc(s._p).delete();dlg.close();for(const i of [s.img,s.img2])if(i)assets.delete(i).catch(()=>{})}catch(z){err.textContent="No s'ha pogut eliminar. Torna-ho a provar."}};
   acts.append(e,d)}
  acts.append(x);
- dlg.replaceChildren(el("h2",{className:"grp",textContent:s.club}),el("div",{className:"form"},el("img",{className:"photo",src:s.url||"",alt:s.club}),el("div",{className:"f"},dl,err,acts)));
+ let side="f";const img=el("img",{className:"photo",src:s.url||"",alt:s.club}),tF=el("button",{textContent:"Cara",className:"on"}),tB=el("button",{textContent:"Esquena"});
+ const set=v=>{side=v;img.src=(v=="b"?s.url2:s.url)||"";tF.className=v=="f"?"on":"";tB.className=v=="b"?"on":""};
+ tF.onclick=()=>set("f");tB.onclick=()=>set("b");if(s.url2)img.onclick=()=>set(side=="f"?"b":"f");
+ dlg.replaceChildren(el("h2",{className:"grp",textContent:s.club}),el("div",{className:"form"},el("div",{className:"side2"},img,s.url2&&el("div",{className:"tabs"},tF,tB)),el("div",{className:"f"},dl,err,acts)));
  if(!dlg.open)dlg.showModal()}
 $("add").onclick=()=>$("files").click();
 $("files").onchange=e=>{queue=[...e.target.files];e.target.value="";qi=0;if(queue.length)form({},queue[0])};
@@ -295,12 +322,12 @@ const BUCKET="samarretes",urls=new Map;let sb=null;
 const ok=r=>{if(r.error)throw r.error;return r.data};
 async function load(){
  let rows=[];for(let f=0;;f+=1000){const d=ok(await sb.from("samarretes").select("id,data").order("id").range(f,f+999));rows=rows.concat(d);if(d.length<1000)break}
- const now=Date.now(),need=rows.map(r=>r.data.img).filter(p=>p&&!(urls.get(p)?.exp>now));
+ const now=Date.now(),need=rows.flatMap(r=>[r.data.img,r.data.img2]).filter(p=>p&&!(urls.get(p)?.exp>now));
  for(let i=0;i<need.length;i+=500){for(const x of ok(await sb.storage.from(BUCKET).createSignedUrls(need.slice(i,i+500),604800)))if(x.signedUrl)urls.set(x.path,{u:x.signedUrl,exp:now+518400000})}
- items=rows.map(r=>({...r.data,_p:r.id,url:urls.get(r.data.img)?.u||""}));refresh()}
+ items=rows.map(r=>({...r.data,_p:r.id,url:urls.get(r.data.img)?.u||"",url2:urls.get(r.data.img2)?.u||""}));refresh()}
 const reload=()=>load().then(()=>note(""),e=>note("No s'han pogut carregar les samarretes: "+e.message));
 db={collection:()=>({add:async d=>{ok(await sb.from("samarretes").insert({data:d}));reload()}}),
- doc:id=>({update:async d=>{ok(await sb.from("samarretes").update({data:{...items.find(s=>s._p==id),...d,_p:undefined,url:undefined}}).eq("id",id));reload()},
+ doc:id=>({update:async d=>{ok(await sb.from("samarretes").update({data:{...items.find(s=>s._p==id),...d,_p:undefined,url:undefined,url2:undefined}}).eq("id",id));reload()},
   delete:async()=>{ok(await sb.from("samarretes").delete().eq("id",id));reload()}})};
 assets={upload:async b=>{const id=crypto.randomUUID()+".jpg";ok(await sb.storage.from(BUCKET).upload(id,b,{contentType:"image/jpeg"}));return{id}},
  delete:async id=>ok(await sb.storage.from(BUCKET).remove([id]))};
