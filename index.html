@@ -245,22 +245,23 @@ async function shrink(file){let bmp;try{bmp=await createImageBitmap(file)}catch(
  x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close();
  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("No s'ha pogut comprimir la foto.")),"image/jpeg",.75))}
 function form(s,file){const isNew=!!file,sel=new Set(s.colors||[]);
- let front=file||null,back=null,rmBack=false,view="f";const U={f:isNew?URL.createObjectURL(file):s.url,b:s.url2||""};
+ let F={f:file||null,id:s.img||"",url:isNew?URL.createObjectURL(file):(s.url||"")},B={f:null,id:s.img2||"",url:s.url2||""},view="f";
  const prev=el("img",{className:"photo",alt:""}),ttl=el("h2",{className:"grp"});
  const tF=el("button",{type:"button",textContent:"Cara"}),tB=el("button",{type:"button",textContent:"Esquena"});
  const tabs=el("div",{className:"tabs"},tF,tB);
  const fB=el("input",{type:"file",accept:"image/*",id:"fback"}),fF=el("input",{type:"file",accept:"image/*",id:"ffront"});fB.hidden=fF.hidden=true;
- const bAdd=el("button",{type:"button"}),bRm=el("button",{type:"button",textContent:"Treu l'esquena"}),bChg=!isNew&&el("button",{type:"button",textContent:"Canvia la cara"}),bNext=el("button",{type:"button",textContent:"Usa la foto següent com a esquena"});
+ const bAdd=el("button",{type:"button"}),bRm=el("button",{type:"button",textContent:"Treu l'esquena"}),bChg=!isNew&&el("button",{type:"button",textContent:"Canvia la cara"}),bNext=el("button",{type:"button",textContent:"Usa la foto següent com a esquena"}),bSwap=el("button",{type:"button",textContent:"⇄ Intercanvia cara i esquena"});
  const save=el("button",{className:"pri"}),skip=isNew&&queue.length>1&&el("button",{textContent:"Salta aquesta foto"});
  const title=()=>ttl.textContent=isNew?`Fitxa tècnica${queue.length>1?` · ${qi+1} de ${queue.length}`:""}`:"Edita la fitxa";
- const ui=()=>{if(view=="b"&&!U.b)view="f";prev.src=(view=="b"?U.b:U.f)||"";tF.className=view=="f"?"on":"";tB.className=view=="b"?"on":"";tabs.hidden=!U.b;
-  bAdd.textContent=U.b?"Canvia l'esquena":"Afegeix foto d'esquena";bRm.hidden=!U.b;bNext.hidden=!(isNew&&qi<queue.length-1&&!U.b);
+ const ui=()=>{if(view=="b"&&!B.url)view="f";prev.src=(view=="b"?B.url:F.url)||"";tF.className=view=="f"?"on":"";tB.className=view=="b"?"on":"";tabs.hidden=!B.url;bSwap.hidden=!(F.url&&B.url);
+  bAdd.textContent=B.url?"Canvia l'esquena":"Afegeix foto d'esquena";bRm.hidden=!B.url;bNext.hidden=!(isNew&&qi<queue.length-1&&!B.url);
   save.textContent=isNew&&qi<queue.length-1?"Desa i següent":"Desa";title()};
- tF.onclick=()=>{view="f";ui()};tB.onclick=()=>{view="b";ui()};prev.onclick=()=>{if(U.b){view=view=="f"?"b":"f";ui()}};
- bAdd.onclick=()=>fB.click();bRm.onclick=()=>{back=null;rmBack=true;U.b="";ui()};if(bChg)bChg.onclick=()=>fF.click();
- fB.onchange=()=>{const f=fB.files[0];if(!f)return;back=f;rmBack=false;U.b=URL.createObjectURL(f);view="b";ui()};
- fF.onchange=()=>{const f=fF.files[0];if(!f)return;front=f;U.f=URL.createObjectURL(f);view="f";ui()};
- bNext.onclick=()=>{back=queue.splice(qi+1,1)[0];rmBack=false;U.b=URL.createObjectURL(back);view="b";ui()};
+ tF.onclick=()=>{view="f";ui()};tB.onclick=()=>{view="b";ui()};prev.onclick=()=>{if(B.url){view=view=="f"?"b":"f";ui()}};
+ bAdd.onclick=()=>fB.click();bRm.onclick=()=>{B={f:null,id:"",url:""};ui()};if(bChg)bChg.onclick=()=>fF.click();
+ fB.onchange=()=>{const f=fB.files[0];if(!f)return;B={f,id:"",url:URL.createObjectURL(f)};view="b";ui()};
+ fF.onchange=()=>{const f=fF.files[0];if(!f)return;F={f,id:"",url:URL.createObjectURL(f)};view="f";ui()};
+ bNext.onclick=()=>{const f=queue.splice(qi+1,1)[0];B={f,id:"",url:URL.createObjectURL(f)};view="b";ui()};
+ bSwap.onclick=()=>{[F,B]=[B,F];view="f";ui()};
  const club=el("input",{value:s.club||"",placeholder:"Ex: CB Alella"});club.setAttribute("list","dl-club");
  const muni=el("input",{value:s.muni||(s.club?guess(s.club):""),placeholder:"Escriu i tria el municipi"});muni.setAttribute("list","dl-muni");
  club.onchange=()=>{const g=guess(club.value);if(g)muni.value=g};
@@ -285,15 +286,14 @@ function form(s,file){const isNew=!!file,sel=new Set(s.colors||[]);
   const data={club:club.value.trim(),muni:m,any:any.value?+any.value:"",dorsal:dor.value.trim(),colors:[...sel],familia:fam.checked,qui:fam.checked?qui.value.trim():"",destacada:des.checked,fita:des.checked?fita.value.trim():"",notes:notes.value.trim(),t:s.t||Date.now()};
   busy=true;save.disabled=x.disabled=true;if(skip)skip.disabled=true;const ids=[];
   try{err.textContent="Pujant les fotos…";
-   if(front){const u=await assets.upload(await shrink(front));ids.push(u.id);data.img=u.id}else data.img=s.img||"";
-   if(back){const u=await assets.upload(await shrink(back));ids.push(u.id);data.img2=u.id}else data.img2=rmBack?"":(s.img2||"");
+   for(const [k,X] of [["img",F],["img2",B]]){if(X.f){const u=await assets.upload(await shrink(X.f));ids.push(u.id);data[k]=u.id}else data[k]=X.id}
    if(isNew)await db.collection("samarretes-"+Math.floor(Math.random()*B)).add(data);else await db.doc(s._p).update(data);
-   if(!isNew)for(const o of [front&&s.img,(back||rmBack)&&s.img2])if(o)assets.delete(o).catch(()=>{});
+   if(!isNew)for(const o of [s.img,s.img2])if(o&&o!=data.img&&o!=data.img2)assets.delete(o).catch(()=>{});
    last=data;busy=false;if(isNew)next();else dlg.close()}
   catch(e){for(const i of ids)assets.delete(i).catch(()=>{});busy=false;save.disabled=x.disabled=false;if(skip)skip.disabled=false;
    err.textContent=e.code=="quota_or_state"||e.code=="quota_exceeded"?"L'espai de l'app està ple o no accepta més dades ara mateix.":"No s'ha pogut desar: "+(e.message||e.code)}};
  dlg.replaceChildren(ttl,
-  el("div",{className:"form"},el("div",{className:"side2"},prev,tabs,el("div",{className:"tabs"},bAdd,bRm,bChg,bNext),el("span",{className:"hint",textContent:"Toca la foto per girar-la entre cara i esquena."}),fB,fF),
+  el("div",{className:"form"},el("div",{className:"side2"},prev,tabs,el("div",{className:"tabs"},bSwap,bAdd,bRm,bChg,bNext),el("span",{className:"hint",textContent:"Toca la foto per girar-la entre cara i esquena."}),fB,fF),
   el("div",{className:"f"},same,L("Club *",club),L("Municipi del club *",muni),L("Any",any),L("Dorsal",dor),el("label",{className:"t",textContent:"Colors *"}),cols,
   el("label",{className:"k"},fam,"L'ha portat algú de la família"),qui,el("label",{className:"k"},des,"★ És una samarreta destacada"),fita,L("Notes",notes),err,el("div",{className:"acts"},save,skip,x))));
  ui();if(!dlg.open)dlg.showModal()}
@@ -309,8 +309,10 @@ function detail(s){const dl=el("dl");const r=(k,v)=>v&&dl.append(el("dt",{textCo
  acts.append(x);
  let side="f";const img=el("img",{className:"photo",src:s.url||"",alt:s.club}),tF=el("button",{textContent:"Cara",className:"on"}),tB=el("button",{textContent:"Esquena"});
  const set=v=>{side=v;img.src=(v=="b"?s.url2:s.url)||"";tF.className=v=="f"?"on":"";tB.className=v=="b"?"on":""};
+ const sw=el("button",{textContent:"⇄ Intercanvia",title:"Si la cara i l'esquena estan al revés"});
+ sw.onclick=async()=>{err.textContent="";try{await db.doc(s._p).update({img:s.img2,img2:s.img});[s.img,s.img2]=[s.img2,s.img];[s.url,s.url2]=[s.url2,s.url];set("f")}catch(z){err.textContent="No s'ha pogut intercanviar. Torna-ho a provar."}};
  tF.onclick=()=>set("f");tB.onclick=()=>set("b");if(s.url2)img.onclick=()=>set(side=="f"?"b":"f");
- dlg.replaceChildren(el("h2",{className:"grp",textContent:s.club}),el("div",{className:"form"},el("div",{className:"side2"},img,s.url2&&el("div",{className:"tabs"},tF,tB)),el("div",{className:"f"},dl,err,acts)));
+ dlg.replaceChildren(el("h2",{className:"grp",textContent:s.club}),el("div",{className:"form"},el("div",{className:"side2"},img,s.url2&&el("div",{className:"tabs"},tF,tB,assets&&db&&sw)),el("div",{className:"f"},dl,err,acts)));
  if(!dlg.open)dlg.showModal()}
 $("add").onclick=()=>$("files").click();
 $("files").onchange=e=>{queue=[...e.target.files];e.target.value="";qi=0;if(queue.length)form({},queue[0])};
